@@ -291,7 +291,14 @@
 - **Base Cases**: `OPT[0, j] = 0`, `OPT[i, 0] = 0`.
 - **Recurrence** (3 mutually exclusive choices for `(S_i, J_j)`):
   $$\text{OPT}[i, j] = \max\big(\underbrace{\text{OPT}[i-1, j]}_{\text{skip } S_i},\ \underbrace{\text{OPT}[i, j-1]}_{\text{skip } J_j},\ \underbrace{h_i p_j + \text{OPT}[i-1, j-1]}_{\text{pair } S_i \text{ with } J_j}\big)$$
-- **Worked Mini-Example**: `h = [1, 6]`, `p = [10, 7, 2]` ⇒ `OPT[1, 1..3] = [10, 10, 10]`, `OPT[2, 1..3] = [60, 60, 60]` → skip `S_1`, pair `S_2` with `J_1` = **`60`**. Time: **`O(nm)`**.
+- **Worked Mini-Example (`h = [1, 6]`, `p = [10, 7, 2]`)**:
+  | `i \ j` | `0` | `J1 (10)` | `J2 (7)` | `J3 (2)` |
+  | :---: | :---: | :---: | :---: | :---: |
+  | **`0`** | `0` | `0` | `0` | `0` |
+  | **`S1 (1)`** | `0` | `10` | `10` | `10` |
+  | **`S2 (6)`** | `0` | **`60`** | **`60`** | **`60`** |
+  - Key cell `OPT[2, 2] = max(↑10, ←60, ↖10 + 6×7 = 52) = 60`: pairing both (`52`) loses to skipping `S_1` and assigning `S_2 → J_1` (`60`).
+  - Contrast (`h = [4, 6]`, `p = [10, 7]`): `OPT[2, 2] = max(↑40, ←60, ↖40 + 6×7) = 82`, where pairing both beats `60`. Time: **`O(nm)`**.
 
 ---
 
@@ -323,6 +330,7 @@
          else if b[p, q] == 2: print x[p]; p = p - 1
          else:                 print y[q]; q = q - 1
      ```
+     - **Why `if p == 0` / `else if q == 0`?** `p == 0` means `X` is completely exhausted, while `Y` still has unprinted prefix characters `Y[1..q]` that MUST be output for a valid supersequence (e.g., `X="b", Y="ab"` matches `'b'` to reach `p=0, q=1`, then `if p == 0` prints `'a'` → `"ab"`).
 - **Worked Mini-Example**: `X = "ab"`, `Y = "ac"` ⇒ `c[1,1]=1↖, c[1,2]=2←, c[2,1]=2↑, c[2,2]=3↑` → SCS = **`"acb"`** (or `"abc"`, length `3`). Time: **`O(mn)`**.
 
 ### 8.3 0-1 Knapsack
@@ -418,6 +426,11 @@
   1. **Match**: `i++`, `q++`. If `q == |P|`, report match at `i - |P|` and set `q = f(q)`.
   2. **Mismatch & `q > 0`**: **`i` stays fixed!** Update **`q = f(q)`** and compare the same `T[i]` against the new `P[q + 1]`.
   3. **Mismatch & `q == 0`**: advance **`i++`**.
+- **Worked Scan Trace (`T = "cababaca"`, `P = "abaca"`, `f = [0, 0, 1, 0, 1]`)**:
+  - Step 1: `i=1, q=0`, `'c' != 'a'` (`q=0` mismatch) → `i=2`.
+  - Steps 2–4: match `'a','b','a'` → `i=5, q=3` (head `i-q = 2`).
+  - **Step 5 (`q > 0` mismatch)**: `T[5]('b') != P[4]('c')` → **`i=5` stays fixed**, **`q = f(3) = 1`** (pattern head shifts `2 → 4`).
+  - Steps 6–9: `T[5]('b') == P[2]('b')`, then `'a','c','a'` match → **`q = 5 == |P|` (found at index 4!)** in 9 total comparisons (`≤ 2×8 = 16`).
 - **Exam-Ready Proof (`≤ 2|T|` Comparisons)**:
   > After every character comparison, at least one of two monotonic positions advances to the right:
   > 1. Either the **text pointer `i`** advances by `1` (on a match, or a mismatch with `q = 0`);
@@ -443,14 +456,19 @@
   3. `s → A → B → t` (3 edges): `min(2,5,4) = 2` (`s→A` left `0`).
   4. No outgoing capacity from `s` ⇒ Maximum Flow = `4 + 3 + 2 =` **`9`**.
 - **Ford-Fulkerson vs. Edmonds-Karp (`10^9` Diamond Graph)**:
-  - **Ford-Fulkerson** (arbitrary path): **`O(|E| · |f*|)`** (not polynomial!). On the diamond graph with outer edges `10^9` and middle bridge `u → v (1)`, worst-case zig-zagging takes **`2 × 10^9` iterations**.
-  - **Edmonds-Karp** (BFS shortest-edge path): **`O(|V| · |E|²)`**. On the same diamond graph, BFS takes `s → u → t` then `s → v → t` in just **`2` iterations**.
+  - **Ford-Fulkerson** (arbitrary path): **`O(|E| · |f*|)`** (not polynomial!). On the diamond graph (`s→u, u→t, s→v, v→t` all `10^9`, middle bridge `u → v = 1`), alternating `s→u→v→t (+1)` and `s→v→u→t (+1)` via the reverse residual edge takes **`2 × 10^9` iterations**.
+  - **Edmonds-Karp** (BFS shortest-edge path): **`O(|V| · |E|²)`** (each edge can be critical at most `O(|V|)` times ⇒ `O(|V|·|E|)` augmentations × `O(|E|)` BFS). On the diamond graph, BFS takes `s → u → t` then `s → v → t` in just **`2` iterations**.
 
-### 11.2 Cut Capacity & Maximum Bipartite Matching
+### 11.2 Cut Capacity, Max-Flow Min-Cut Theorem & Maximum Bipartite Matching
 - **Cut Capacity `|cut(V_1, V_2)|`** (`s ∈ V_1, t ∈ V_2`):
   - Check **every vertex in `V_1` one by one** and sum `c(u, v)` for all directed edges `(u, v)` with **`u ∈ V_1` and `v ∈ V_2`**.
   - **Ignore** all backward edges from `V_2` to `V_1` (do NOT add and do NOT subtract!).
-  - **Max-Flow Min-Cut Theorem**: **`max |f| = min |cut|`**.
+- **Max-Flow Min-Cut Theorem (`max |f| = min |cut|`) & Finding Min-Cut from `G_f`**:
+
+![Max-Flow Min-Cut Theorem & Residual Graph Cut Diagram](../assets/maxflow_mincut_diagram.png)
+
+  - Run BFS/DFS from `s` in the **final residual graph `G_f`** using ONLY edges with residual capacity `> 0`: reachable vertices form **`V_1`**, unreachable vertices form **`V_2`**.
+  - Notice why `s → A` still having residual `4 > 0` is completely valid: it pulls `A` into `V_1 = {s, A}` (so `s → A` is an **internal edge**, not in the cut), while every outgoing edge from `V_1` to `V_2` (`s→B, A→B, A→t`) is 100% saturated (`4 + 2 + 4 = 10 = max |f|`), and reverse edge `B → A` (`0/7`) is ignored.
 - **Maximum Bipartite Matching Reduction (`G = (L ∪ R, E)` → `G'`)**:
   1. Add source `s` and directed edges `(s, u)` for all `u ∈ L`.
   2. Orient all original edges in `E` from `L` to `R`.
